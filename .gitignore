@@ -6,3 +6,6 @@ coverage/
 
 # Claude Code machine-local permission grants
 .claude/settings.local.json
+
+# helper files
+all_graphics/*

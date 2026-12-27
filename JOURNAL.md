@@ -16,6 +16,34 @@ corrections.
 
 ---
 
+## Increment 10a — art on the board (before implementation, 2026-12-27)
+
+**Art direction:** Google-Doodle-like — flat shapes, a small warm palette, a little character, appeal
+from motion rather than detail. The author draws in Illustrator, with AI drafts where useful.
+Stand-in packs were considered and skipped for everything except the explosions.
+
+**Sources:** tank, drone, prop, ground and wall are the author's own. Explosions are Kenney
+"Top-down Tanks Remastered" (CC0), the Retina size (92–127 px, uneven frame sizes); redraw as SVG if
+they look soft at tank scale.
+
+**Considered and dropped:**
+- A separate turret: tanks never shoot back (§11), and it would cover the number. The tank is one
+  SVG, with a plain light 160×100 turret panel for the number.
+- An engine-drawn badge under the number: dropped for the author's plain panel.
+- Per-lane breach decals on the wall: the author drew four whole-wall stages, one brick row lost per
+  heart.
+- Inline SVG with named groups (§13, §17): every Illustrator export shares `.cls-N` classes and ids
+  (`Layer_4`), which would clash on one page. `<image>` isolates them, and the props are separate
+  files, so nothing inside an SVG needs reaching.
+
+**Correction during planning:** the drone was first briefed as nose-right. It flies **left**, from
+the wall toward the tanks. The art faces up, and render rotates it toward its direction of travel.
+
+**Later polish:** shrink the SVGs before release (walls 115–145 KB each, ground 283 KB), a rounded
+children's font, heart and drone icons for the HUD, a scorch mark after a kill.
+
+---
+
 ## Increment 1 — tanks move (2026-09-15)
 
 **The first failing test was the test's own bug, and the subagent was right to stop.** The suite's

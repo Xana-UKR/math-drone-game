@@ -137,7 +137,9 @@ function frame(now: number): void {
       if (state.drone !== null) tapQueue.length = 0;
     }
 
+    const beforeStep = state;
     state = step(state, FIXED_DT, config);
+    scene.observeStep(beforeStep, state, now);
     checkFairness();
     // Inside the fixed-timestep loop, not once per rAF frame: that would tie rng consumption to
     // the browser's frame rate and destroy same-seed reproducibility.

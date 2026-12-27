@@ -201,7 +201,8 @@ export const defaultConfig: Config = {
   operandMin: 0,
   operandMax: 20,
   allowCarry: true,
-  droneTraverseSeconds: 0.4,
+  // 1.2 s (specs/10a-art-on-the-board.md): at 0.4 s the drone art was too fast to see.
+  droneTraverseSeconds: 1.2,
   hearts: 3,
   // 5 s (DESIGN.md §17a.1 placeholder, unmeasured): stands in for a per-age-tier value until real
   // play gives one.

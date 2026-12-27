@@ -1,4 +1,5 @@
 import type { Config, GameState } from '../core/types';
+import { droneAsset, explosionAssets, groundAsset, propAsset, tankAsset, wallAsset } from './assets';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -6,20 +7,53 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEWBOX_WIDTH = 1600;
 const VIEWBOX_HEIGHT = 900;
 
-/** The base console (DESIGN.md §3): a panel on the right edge whose left face is the wall. */
-const CONSOLE_WIDTH = 240;
-const TANK_WIDTH = 90;
-const TANK_HEIGHT = 60;
-/** No art yet (out of scope for this increment) — a plain rectangle stands in for the drone. */
-const DRONE_WIDTH = 40;
-const DRONE_HEIGHT = 18;
+/** The base area (DESIGN.md §3) on the right edge, holding the HUD; the wall stands left of it. */
+const BASE_WIDTH = 240;
+
+const TANK_SCALE = 0.5;
+const TANK_WIDTH = tankAsset.width * TANK_SCALE;
+const TANK_HEIGHT = tankAsset.height * TANK_SCALE;
+/** Sized so a 3-digit "100" fits inside the 80×50 on-screen number panel. */
+const TANK_NUMBER_FONT_SIZE = 38;
+const TANK_NUMBER_X =
+  (tankAsset.numberPanel.x + tankAsset.numberPanel.width / 2 - tankAsset.width / 2) * TANK_SCALE;
+const TANK_NUMBER_Y =
+  (tankAsset.numberPanel.y + tankAsset.numberPanel.height / 2 - tankAsset.height / 2) * TANK_SCALE;
+
+const LANE_LINE_COLOR = '#ffffff';
+const LANE_LINE_OPACITY = 0.15;
+const LANE_LINE_WIDTH = 2;
+
+// Drone bounds in its own artboard units, props included (they overhang the frame).
+const propOffsets = droneAsset.propDots.map((dot) => ({
+  x: dot.x - propAsset.hub.x,
+  y: dot.y - propAsset.hub.y,
+}));
+const DRONE_MIN_X = Math.min(0, ...propOffsets.map((p) => p.x));
+const DRONE_MAX_X = Math.max(droneAsset.width, ...propOffsets.map((p) => p.x + propAsset.width));
+const DRONE_MIN_Y = Math.min(0, ...propOffsets.map((p) => p.y));
+const DRONE_MAX_Y = Math.max(droneAsset.height, ...propOffsets.map((p) => p.y + propAsset.height));
+const DRONE_CENTER_X = (DRONE_MIN_X + DRONE_MAX_X) / 2;
+const DRONE_CENTER_Y = (DRONE_MIN_Y + DRONE_MAX_Y) / 2;
+/** About 100 units across, props included. */
+const DRONE_SCALE = 100 / (DRONE_MAX_X - DRONE_MIN_X);
+/** Front-to-back on screen: the art faces up, so its height becomes its length along travel. */
+const DRONE_LENGTH = (DRONE_MAX_Y - DRONE_MIN_Y) * DRONE_SCALE;
 /**
  * The core-x mapping below aligns a tank's *nose* to the wall at x = 1, so it is offset by half a
- * tank width. The drone shares that mapping (see `sync`) but is narrower, so without correcting
- * for the width difference its own nose would start half a tank short of the wall — a drone
- * appearing in open ground rather than launching from the wall (DESIGN.md §4).
+ * tank width. The drone shares that mapping (see `sync`) but is shorter, so without correcting
+ * for the length difference its own nose would start short of the wall — a drone appearing in
+ * open ground rather than launching from the wall (DESIGN.md §4).
  */
-const DRONE_NOSE_OFFSET = (TANK_WIDTH - DRONE_WIDTH) / 2;
+const DRONE_NOSE_OFFSET = (TANK_WIDTH - DRONE_LENGTH) / 2;
+/** The art's front faces up (−y); rotating by this turns it to face +x. */
+const DRONE_FRONT_ANGLE = -90;
+const DRONE_HIT_ROTATION = 180 - DRONE_FRONT_ANGLE;
+/** A miss flies from top-right to bottom-left (see `sync`). */
+const DRONE_MISS_ROTATION =
+  (Math.atan2(VIEWBOX_HEIGHT, -VIEWBOX_WIDTH) * 180) / Math.PI - DRONE_FRONT_ANGLE;
+/** Degrees per second of game time; adjacent props counter-rotate. */
+const PROP_SPIN_SPEED = 0;
 
 /** Spent-heart glyphs sit at the same spot the remaining ones would, just greyed. */
 const HEART_COLOR_REMAINING = '#d94f4f';
@@ -75,17 +109,19 @@ const OVERLAY_FOOTER_Y = 820;
 
 export interface Scene {
   svg: SVGSVGElement;
+  observeStep(before: GameState, after: GameState, now: number): void;
   sync(state: GameState): void;
 }
 
 /**
- * Builds the SVG once: lane bands sized to `config.lanes`, and the base console (DESIGN.md §3) —
- * a panel down the right edge whose left face is the wall every lane terminates on. Widening
- * CONSOLE_WIDTH therefore also shortens `travel`, the pixels a tank covers in
- * `laneTraverseSeconds`. The console also carries one heart glyph per `config.hearts`, above the
+ * Builds the SVG once: the ground, lane divider lines for `config.lanes`, the wall, and the base
+ * area (DESIGN.md §3) right of it. Every lane terminates on the wall's left face, so widening
+ * BASE_WIDTH or the wall also shortens `travel`, the pixels a tank covers in
+ * `laneTraverseSeconds`. The base area carries one heart glyph per `config.hearts`, above the
  * problem text, and two counters below it: drones left and tanks destroyed (DESIGN.md §7).
  * `sync(state)` then creates, moves and removes one `<g>` per tank, keyed by id, and one `<g>` for
- * the drone, in a layer above the tanks; recolours the hearts from `state.hearts`; updates the two
+ * the drone, in a layer above the tanks, spinning its props from `state.time`; swaps the wall's
+ * damage stage and recolours the hearts from `state.hearts`; updates the two
  * counters from `state.drones` and `state.correct`, greying the drone count at zero; and shows or
  * hides a full-screen end-of-run overlay, appended last so it sits above the drone layer too. The
  * overlay's title, counts, round duration and wrong-answer list (increment 4d/5b, DESIGN.md §16)
@@ -107,43 +143,60 @@ export function createScene(
 
   const laneHeight = VIEWBOX_HEIGHT / config.lanes;
 
-  for (let lane = 0; lane < config.lanes; lane += 1) {
-    const band = document.createElementNS(SVG_NS, 'rect');
-    band.setAttribute('x', '0');
-    band.setAttribute('y', String(lane * laneHeight));
-    band.setAttribute('width', String(VIEWBOX_WIDTH));
-    band.setAttribute('height', String(laneHeight));
-    band.setAttribute('fill', lane % 2 === 0 ? '#1b2330' : '#161c26');
-    svg.appendChild(band);
+  /** An `<image>`, not inlined: the art files share Illustrator class and id names. */
+  function createImage(
+    url: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): SVGImageElement {
+    const image = document.createElementNS(SVG_NS, 'image') as SVGImageElement;
+    image.setAttribute('href', url);
+    image.setAttribute('x', String(x));
+    image.setAttribute('y', String(y));
+    image.setAttribute('width', String(width));
+    image.setAttribute('height', String(height));
+    return image;
   }
 
-  // The console's left face is the wall every lane terminates on.
-  const wallFaceX = VIEWBOX_WIDTH - CONSOLE_WIDTH;
+  svg.appendChild(createImage(groundAsset.url, 0, 0, VIEWBOX_WIDTH, VIEWBOX_HEIGHT));
 
-  const consolePanel = document.createElementNS(SVG_NS, 'rect');
-  consolePanel.setAttribute('x', String(wallFaceX));
-  consolePanel.setAttribute('y', '0');
-  consolePanel.setAttribute('width', String(CONSOLE_WIDTH));
-  consolePanel.setAttribute('height', String(VIEWBOX_HEIGHT));
-  consolePanel.setAttribute('fill', '#e6edf3');
-  svg.appendChild(consolePanel);
+  const baseX = VIEWBOX_WIDTH - BASE_WIDTH;
+  // The wall's left face is where every lane terminates.
+  const wallFaceX = baseX - wallAsset.width;
+
+  for (let lane = 1; lane < config.lanes; lane += 1) {
+    const line = document.createElementNS(SVG_NS, 'line');
+    line.setAttribute('x1', '0');
+    line.setAttribute('y1', String(lane * laneHeight));
+    line.setAttribute('x2', String(wallFaceX));
+    line.setAttribute('y2', String(lane * laneHeight));
+    line.setAttribute('stroke', LANE_LINE_COLOR);
+    line.setAttribute('stroke-opacity', String(LANE_LINE_OPACITY));
+    line.setAttribute('stroke-width', String(LANE_LINE_WIDTH));
+    svg.appendChild(line);
+  }
+
+  const wallImage = createImage(wallAsset.urls[0], wallFaceX, 0, wallAsset.width, VIEWBOX_HEIGHT);
+  svg.appendChild(wallImage);
+  let wallStage = 0;
 
   const problemText = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-  problemText.setAttribute('x', String(wallFaceX + CONSOLE_WIDTH / 2));
+  problemText.setAttribute('x', String(baseX + BASE_WIDTH / 2));
   problemText.setAttribute('y', String(VIEWBOX_HEIGHT / 2));
   problemText.setAttribute('text-anchor', 'middle');
   problemText.setAttribute('dominant-baseline', 'central');
   problemText.setAttribute('fill', '#0b0f14');
   // 40, not 48: the widest problem the generator can produce is 11 glyphs (`20 - 20 = ?`), and
-  // SVG text is not clipped, so an overflow would render on the lane bands in the console's own
-  // near-black fill — invisible rather than merely ugly.
+  // SVG text is not clipped, so an overflow would run onto the wall.
   problemText.setAttribute('font-size', '40');
   problemText.setAttribute('font-family', 'system-ui, sans-serif');
   problemText.setAttribute('font-weight', 'bold');
   svg.appendChild(problemText);
 
-  // One ♥ per config.hearts, in a row above the problem, centred on the console.
-  const consoleCenterX = wallFaceX + CONSOLE_WIDTH / 2;
+  // One ♥ per config.hearts, in a row above the problem, centred on the base area.
+  const consoleCenterX = baseX + BASE_WIDTH / 2;
   const heartsY = VIEWBOX_HEIGHT / 2 - 120;
   const heartNodes: SVGTextElement[] = [];
   for (let i = 0; i < config.hearts; i += 1) {
@@ -293,6 +346,32 @@ export function createScene(
 
   svg.appendChild(overlay);
 
+  // Effects sit above the end scrim, but never intercept tank or restart taps.
+  const effectLayer = document.createElementNS(SVG_NS, 'g');
+  effectLayer.setAttribute('pointer-events', 'none');
+  svg.appendChild(effectLayer);
+  const effects: { image: SVGImageElement; frames: readonly string[]; fps: number; started: number }[] = [];
+
+  function observeStep(before: GameState, after: GameState, now: number): void {
+    if (before.outcome !== 'playing') return;
+    const remaining = new Set(after.tanks.map((tank) => tank.id));
+    const hitId = after.correct > before.correct && before.drone?.kind === 'hit'
+      ? before.drone.targetId : null;
+    for (const tank of before.tanks) {
+      if (remaining.has(tank.id)) continue;
+      const hit = tank.id === hitId;
+      const asset = hit ? explosionAssets.tank : explosionAssets.wall;
+      const elapsed = after.time - before.time;
+      const x = hit
+        ? spawnX + Math.min(1, tank.x + elapsed / config.laneTraverseSeconds) * travel + TANK_WIDTH / 2
+        : wallFaceX;
+      const y = (tank.lane + 0.5) * laneHeight;
+      const image = createImage(asset.frames[0], x - asset.size / 2, y - asset.size / 2, asset.size, asset.size);
+      effectLayer.appendChild(image);
+      effects.push({ image, frames: asset.frames, fps: asset.fps, started: now });
+    }
+  }
+
   // `null` until the overlay has shown at least once; `sync` sets it the step `state.outcome`
   // first reads something other than `'playing'`, and the click listener below refuses to act
   // until RESTART_DEBOUNCE_SECONDS has passed since then.
@@ -319,22 +398,17 @@ export function createScene(
     // Inherited by the hull and the number, so the label shows a hand rather than an I-beam.
     g.setAttribute('cursor', 'pointer');
 
-    const hull = document.createElementNS(SVG_NS, 'rect');
-    hull.setAttribute('x', String(-TANK_WIDTH / 2));
-    hull.setAttribute('y', String(-TANK_HEIGHT / 2));
-    hull.setAttribute('width', String(TANK_WIDTH));
-    hull.setAttribute('height', String(TANK_HEIGHT));
-    hull.setAttribute('rx', '6');
-    hull.setAttribute('fill', '#4a7043');
-    g.appendChild(hull);
+    g.appendChild(
+      createImage(tankAsset.url, -TANK_WIDTH / 2, -TANK_HEIGHT / 2, TANK_WIDTH, TANK_HEIGHT),
+    );
 
     const label = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-    label.setAttribute('x', '0');
-    label.setAttribute('y', '0');
+    label.setAttribute('x', String(TANK_NUMBER_X));
+    label.setAttribute('y', String(TANK_NUMBER_Y));
     label.setAttribute('text-anchor', 'middle');
     label.setAttribute('dominant-baseline', 'central');
     label.setAttribute('fill', '#0b0f14');
-    label.setAttribute('font-size', '28');
+    label.setAttribute('font-size', String(TANK_NUMBER_FONT_SIZE));
     label.setAttribute('font-family', 'system-ui, sans-serif');
     label.setAttribute('font-weight', 'bold');
     label.textContent = String(number);
@@ -344,27 +418,39 @@ export function createScene(
     return { g, label };
   }
 
-  function createDroneNode(): SVGElement {
+  function createDroneNode(): { g: SVGElement; props: SVGImageElement[] } {
     const g = document.createElementNS(SVG_NS, 'g');
 
-    const body = document.createElementNS(SVG_NS, 'rect');
-    body.setAttribute('x', String(-DRONE_WIDTH / 2));
-    body.setAttribute('y', String(-DRONE_HEIGHT / 2));
-    body.setAttribute('width', String(DRONE_WIDTH));
-    body.setAttribute('height', String(DRONE_HEIGHT));
-    body.setAttribute('rx', '4');
-    body.setAttribute('fill', '#d94f4f');
-    g.appendChild(body);
+    g.appendChild(createImage(droneAsset.url, 0, 0, droneAsset.width, droneAsset.height));
+
+    const props = propOffsets.map((offset) => {
+      const prop = createImage(propAsset.url, offset.x, offset.y, propAsset.width, propAsset.height);
+      g.appendChild(prop);
+      return prop;
+    });
 
     droneLayer.appendChild(g);
-    return g;
+    return { g, props };
   }
 
-  let droneNode: SVGElement | null = null;
+  let droneNode: { g: SVGElement; props: SVGImageElement[] } | null = null;
   /** Whether the overlay was shown as of the previous `sync` — the edge `shownAt` is set on. */
   let wasEnded = false;
 
   function sync(state: GameState): void {
+    const now = performance.now();
+    for (let i = effects.length - 1; i >= 0; i -= 1) {
+      const effect = effects[i];
+      if (effect === undefined) continue;
+      const frame = Math.floor((now - effect.started) * effect.fps / 1000);
+      const url = effect.frames[frame];
+      if (url === undefined) {
+        effect.image.remove();
+        effects.splice(i, 1);
+      } else {
+        effect.image.setAttribute('href', url);
+      }
+    }
     const { problem } = state;
     problemText.textContent = problem === null ? '' : `${problem.a} ${problem.op} ${problem.b} = ?`;
 
@@ -372,6 +458,12 @@ export function createScene(
       const heart = heartNodes[i];
       if (heart === undefined) continue;
       heart.setAttribute('fill', i < state.hearts ? HEART_COLOR_REMAINING : HEART_COLOR_SPENT);
+    }
+
+    const hits = Math.min(Math.max(config.hearts - state.hearts, 0), wallAsset.urls.length - 1);
+    if (hits !== wallStage) {
+      wallStage = hits;
+      wallImage.setAttribute('href', wallAsset.urls[hits] ?? wallAsset.urls[0]);
     }
 
     tanksLeftText.textContent = `Tanks left ${state.tanks.length + state.pending.length}`;
@@ -420,7 +512,7 @@ export function createScene(
     const { drone } = state;
     if (drone === null) {
       if (droneNode !== null) {
-        droneNode.remove();
+        droneNode.g.remove();
         droneNode = null;
       }
     } else {
@@ -435,9 +527,23 @@ export function createScene(
         drone.kind === 'hit'
           ? [spawnX + drone.x * travel + DRONE_NOSE_OFFSET, (drone.lane + 0.5) * laneHeight]
           : [drone.x * VIEWBOX_WIDTH, (1 - drone.x) * VIEWBOX_HEIGHT];
-      droneNode.setAttribute('transform', `translate(${x}, ${y})`);
+      const rotation = drone.kind === 'hit' ? DRONE_HIT_ROTATION : DRONE_MISS_ROTATION;
+      droneNode.g.setAttribute(
+        'transform',
+        `translate(${x}, ${y}) rotate(${rotation}) scale(${DRONE_SCALE}) ` +
+          `translate(${-DRONE_CENTER_X}, ${-DRONE_CENTER_Y})`,
+      );
+
+      // Derived from game time, so the spin pauses and stops with the run.
+      const spin = (state.time * PROP_SPIN_SPEED) % 360;
+      droneNode.props.forEach((prop, i) => {
+        const dot = droneAsset.propDots[i];
+        if (dot === undefined) return;
+        const angle = i % 2 === 0 ? spin : -spin;
+        prop.setAttribute('transform', `rotate(${angle}, ${dot.x}, ${dot.y})`);
+      });
     }
   }
 
-  return { svg, sync };
+  return { svg, observeStep, sync };
 }

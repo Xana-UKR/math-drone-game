@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="tank" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #403c2f;
+      }
+
+      .cls-2 {
+        fill: #464133;
+      }
+
+      .cls-2, .cls-3 {
+        stroke: #2e2b22;
+        stroke-width: 9.69px;
+      }
+
+      .cls-2, .cls-3, .cls-4 {
+        stroke-miterlimit: 10;
+      }
+
+      .cls-5 {
+        fill: #b8aa87;
+      }
+
+      .cls-6 {
+        fill: #f5e1b4;
+      }
+
+      .cls-7 {
+        fill: #e2d0a6;
+      }
+
+      .cls-8 {
+        fill: #ce2a1d;
+      }
+
+      .cls-9 {
+        fill: #0037a1;
+      }
+
+      .cls-10 {
+        fill: #aa9d7c;
+      }
+
+      .cls-3, .cls-4 {
+        fill: none;
+      }
+
+      .cls-4 {
+        stroke: #b8aa87;
+        stroke-width: 8.67px;
+      }
+
+      .cls-11 {
+        fill: #f7f7f7;
+      }
+    </style>
+  </defs>
+  <g id="hull">
+    <g>
+      <rect class="cls-2" x="5" y="5" width="245.34" height="53.82" rx="11.73" ry="11.73"/>
+      <rect class="cls-1" x="7.78" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="43.02" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="78.26" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="113.5" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="148.74" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="183.98" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="219.22" y="5.62" width="17.3" height="52.57"/>
+      <rect class="cls-3" x="5" y="5" width="245.34" height="53.82" rx="11.73" ry="11.73"/>
+    </g>
+    <g>
+      <rect class="cls-2" x="5" y="141.17" width="245.34" height="53.82" rx="11.73" ry="11.73"/>
+      <rect class="cls-1" x="7.78" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="43.02" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="78.26" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="113.5" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="148.74" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="183.98" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-1" x="219.22" y="141.79" width="17.3" height="52.57"/>
+      <rect class="cls-3" x="5" y="141.17" width="245.34" height="53.82" rx="11.73" ry="11.73"/>
+    </g>
+    <rect class="cls-10" x="28.16" y="40.4" width="194.73" height="119" rx="19.32" ry="19.32"/>
+    <rect class="cls-4" x="28.16" y="40.4" width="194.73" height="119" rx="19.32" ry="19.32"/>
+    <g>
+      <rect class="cls-11" x="33.09" y="82.97" width="23.69" height="36.89"/>
+      <rect class="cls-9" x="33.09" y="95.27" width="23.69" height="12.3"/>
+      <rect class="cls-8" x="33.09" y="107.56" width="23.69" height="12.3"/>
+    </g>
+  </g>
+  <g id="turret">
+    <g id="gun">
+      <path class="cls-10" d="M256.33,114.46h-69.92v-33.62h69.92v33.62"/>
+      <path class="cls-10" d="M256.33,114.46h-69.92v-33.62h69.92v33.62"/>
+      <path class="cls-7" d="M256.33,107.5h-69.92v-19.7h69.92v19.7"/>
+      <path class="cls-5" d="M256.33,114.46v-33.62s5.9-11.34,5.9-11.34c1.75-3.36,5.22-5.47,9.01-5.47h28.8v67.24h-28.8c-3.79,0-7.26-2.11-9.01-5.47l-5.9-11.34"/>
+      <path class="cls-7" d="M255.49,105.45l.22-17.37,5.48-11.46c1.47-2.51,4.4-4.09,7.6-4.09h24.29v50.24h-24.29c-3.19,0-6.12-1.58-7.6-4.09l-5.7-13.23Z"/>
+    </g>
+    <rect class="cls-6" x="51.48" y="49.9" width="160" height="100" rx="32.02" ry="32.02"/>
+  </g>
+</svg>

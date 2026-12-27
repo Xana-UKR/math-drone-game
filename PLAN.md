@@ -1,6 +1,7 @@
 # Build Plan
 
-**Status: increment 7b complete (built after 8). Next: increment 9 — simulation harness.** *(The
+**Status: increment 10b finished and approved by the author (2026-12-27). Next: increment 9 — simulation harness and tuning.** The author's art is already in `src/assets/` (measured
+anchors are in the spec). *(The
 play session comparing distractor levels, `?mistakes=off` / `traps` / `near`, can run now: each run
 prints its log to the console, including its level. The target player's first unassisted session is
 where `t_answer` gets measured, so note which level a measured `t_answer` was played at.)*
@@ -186,7 +187,7 @@ How we execute `DESIGN.md`. Rules for working live in `CLAUDE.md`; reasoning liv
 |---|---|
 | **Run shape** | Finite, winnable wave — DESIGN.md §7 |
 | **Stack** | TypeScript + Vite + Vitest, DOM/inline-SVG, no engine — DESIGN.md §17 |
-| **Order** | Playable first: ugly rectangles end-to-end before tuning or art |
+| **Order** | Playable first: ugly rectangles end-to-end before tuning or art. *Art (10a, 10b) then moved ahead of tuning (9) by the author, 2026-12-27* |
 | **Practice mode** | Late (increment 10+) — the target player is fine starting under time pressure |
 
 ## The ladder
@@ -208,8 +209,10 @@ How we execute `DESIGN.md`. Rules for working live in `CLAUDE.md`; reasoning liv
 | **7** | **Distractor strategies.** Named `+`/`−` mistakes (off-by-one, off-by-two, forgotten carry, operation swap, digit reversal); `mistakeAnswers` level `off` / `traps` — `traps` picks the target's problem so a problem-dependent mistake is on the board | core | A test per mistake; `traps` puts a trap on the board for most problems; `off` plays as before |
 | **7b** | **`near` distractor level.** The wave is drawn in clusters of close numbers, and entering tanks prefer a neighbour of a board number — no `GameState` change (specs/07b-near-distractors.md). *Built after 8, when play showed she had outgrown `traps`* | core | Off-by-one/two on the board for most problems, without breaking §9's generator constraints |
 | **8** | **Outcome logging.** Per problem: the problem, chosen answer, which distractor (computable from `mistakesFor`), elapsed time; per run: the `mistakeAnswers` level | core | A run dumps records; nothing consumes them yet |
+| **10a** | **Art on the board.** Author's SVGs replace the rectangles: ground, wall (4 damage stages by hearts lost), tank with the number on its turret panel, drone with spinning props (a trial). `<image>` elements; manifest in `src/render/assets.ts` (specs/10a-art-on-the-board.md). *Built before 9* | render | Tanks meet the wall face exactly at a breach; numbers readable on a phone; props spin and stop at run end |
+| **10b** | **Explosions.** Frame-by-frame PNG explosions (`src/assets/effects/`): `explosion_tank` on a drone kill, `explosion_wall` on a breach; render infers which from the state change. *Built before 9* | render | Every kill and every breach shows its explosion, centred on the impact |
 | **9** | **Simulation harness.** Headless; player modelled as `(t_answer, accuracy)`; 1000 runs per preset; report run length, win rate, breach rate, "no safe answer available" count. **Then tune.** | core | Win rates per preset; DESIGN.md §17a.1 and §17a.2 closed |
-| **10+** | Practice mode → real assets (§13 manifest, named SVG groups, sprite sheets, dev asset page) → presets UI (**includes the distractor level, `off` / `traps` / `near`, as a normal setting — the author wants no URL override in production**) → audio (Howler) → recall mode → profiles/stats → PWA + offline. **Profiles/stats also removes `GameState.wrongAnswers`** (4d), which 8's `log` duplicates: the end screen reads the wrong taps from the log, and `summary.test.ts` moves to it | mixed | per DESIGN.md §18 priority |
+| **10+** | Practice mode → remaining asset work (dev asset page, DESIGN §13/§17 updated for `<image>` and — **pending the author's call after playing 10a** — either separate spinning prop files or one static drone image with props drawn in, own explosion art) → presets UI (**includes the distractor level, `off` / `traps` / `near`, as a normal setting — the author wants no URL override in production**) → audio (Howler) → recall mode → profiles/stats → PWA + offline. **Profiles/stats also removes `GameState.wrongAnswers`** (4d), which 8's `log` duplicates: the end screen reads the wrong taps from the log, and `summary.test.ts` moves to it | mixed | per DESIGN.md §18 priority |
 
 **Effort:** leave at the Claude Code default (`xhigh`) throughout, except increments **6** and **9** —
 set `max` when opening those sessions. Set it at session start, never mid-session (`WORKFLOW.md`).
