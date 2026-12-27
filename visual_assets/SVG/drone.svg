@@ -1,46 +1,54 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg id="drone_without-props" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 86">
+<svg id="drone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 64">
   <defs>
     <style>
-      .cls-1, .cls-2, .cls-3 {
-        fill: none;
+      .cls-1 {
         stroke-miterlimit: 10;
+        stroke-width: 2.18px;
       }
 
-      .cls-1, .cls-3 {
-        stroke: #657a7b;
-      }
-
-      .cls-4 {
-        fill: #697e80;
+      .cls-1, .cls-2, .cls-3, .cls-4 {
+        fill: #4b4d5a;
+        stroke: #26272d;
       }
 
       .cls-5 {
-        fill: #536060;
+        fill: #e2e3e7;
+        stroke: #707487;
+        stroke-width: 1.45px;
       }
 
-      .cls-2 {
-        stroke: #536060;
+      .cls-5, .cls-2, .cls-6, .cls-4 {
+        stroke-miterlimit: 10;
       }
 
-      .cls-6 {
-        fill: #89a4a6;
-      }
-
-      .cls-3 {
-        stroke-width: .92px;
+      .cls-2, .cls-6 {
+        stroke-width: 2.18px;
       }
 
       .cls-7 {
-        fill: #799193;
+        fill: #707487;
+      }
+
+      .cls-3 {
+        stroke-miterlimit: 10;
+        stroke-width: 2.18px;
       }
 
       .cls-8 {
         fill: #0054b1;
       }
 
-      .cls-9 {
-        fill: #657a7b;
+      .cls-6 {
+        stroke: #4b4d5a;
+      }
+
+      .cls-6, .cls-9 {
+        fill: #26272d;
+      }
+
+      .cls-4 {
+        stroke-width: 2.03px;
       }
 
       .cls-10 {
@@ -49,68 +57,37 @@
     </style>
   </defs>
   <g>
+    <path class="cls-6" d="M42.01,36.38h-14.04l-4.1,4.21,2.31,3.13c.67.91,1.73,1.44,2.86,1.44h11.9c1.13,0,2.19-.54,2.86-1.44l2.31-3.13-4.1-4.21h0Z"/>
+    <path class="cls-6" d="M42.01,28.61h-14.04l-4.1-4.21,2.31-3.13c.67-.91,1.73-1.44,2.86-1.44h11.9c1.13,0,2.19.54,2.86,1.44l2.31,3.13-4.1,4.21h0Z"/>
+    <path class="cls-5" d="M8.04,30.22h4.01v3.81h-4.01c-.43,0-.78-.35-.78-.78v-2.26c0-.43.35-.78.78-.78h0Z"/>
+    <path class="cls-2" d="M11.56,27.89h7.8v8.47h-7.8c-.83,0-1.51-.68-1.51-1.51v-5.45c0-.83.68-1.51,1.51-1.51Z"/>
+    <rect class="cls-3" x="14.5" y="3.46" width="6.44" height="27.87" transform="translate(-7.11 17.6) rotate(-44.94)"/>
+    <circle class="cls-9" cx="6.87" cy="6.53" r="5.76"/>
     <g>
-      <polygon class="cls-5" points="39.02 23.63 5.05 14.61 4.34 16.04 37.79 28.78 39.02 23.63"/>
-      <g>
-        <circle class="cls-4" cx="4.83" cy="15.07" r="2.32"/>
-        <circle class="cls-2" cx="4.83" cy="15.07" r="4.03"/>
-        <polyline class="cls-2" points="6.22 11.29 4.83 14.88 5.17 15.07 7.61 12.48"/>
-        <polyline class="cls-2" points="5.82 18.94 4.83 14.88 4.44 14.93 3.72 18.94"/>
-        <polyline class="cls-2" points=".65 15.01 4.83 14.88 4.86 14.49 1.37 13.07"/>
-      </g>
+      <rect class="cls-1" x="38.5" y="14.18" width="27.87" height="6.44" transform="translate(3.08 42.23) rotate(-45.06)"/>
+      <circle class="cls-9" cx="63.28" cy="6.53" r="5.76"/>
     </g>
     <g>
-      <polygon class="cls-5" points="50.98 23.63 84.95 14.61 85.66 16.04 52.21 28.78 50.98 23.63"/>
-      <g>
-        <circle class="cls-4" cx="85.17" cy="15.07" r="2.32"/>
-        <circle class="cls-2" cx="85.17" cy="15.07" r="4.03"/>
-        <polyline class="cls-2" points="83.78 11.29 85.17 14.88 84.83 15.07 82.39 12.48"/>
-        <polyline class="cls-2" points="84.18 18.94 85.17 14.88 85.56 14.93 86.28 18.94"/>
-        <polyline class="cls-2" points="89.35 15.01 85.17 14.88 85.14 14.49 88.63 13.07"/>
-      </g>
+      <rect class="cls-3" x="3.79" y="43.38" width="27.87" height="6.44" transform="translate(-27.78 26.23) rotate(-45.06)"/>
+      <circle class="cls-9" cx="6.87" cy="57.46" r="5.76"/>
     </g>
     <g>
-      <polygon class="cls-5" points="39.28 59.19 11 76.4 9.91 75.23 39.33 53.11 39.28 59.19"/>
-      <g>
-        <circle class="cls-4" cx="10.27" cy="75.27" r="2.32"/>
-        <circle class="cls-2" cx="10.27" cy="75.27" r="4.03"/>
-        <polyline class="cls-2" points="11.66 79.05 10.27 75.45 10.61 75.27 13.05 77.86"/>
-        <polyline class="cls-2" points="11.26 71.4 10.27 75.45 9.88 75.41 9.16 71.4"/>
-        <polyline class="cls-2" points="6.14 75.91 10.17 75.26 10.25 75.64 7.1 77.75"/>
-      </g>
+      <rect class="cls-1" x="49.21" y="32.67" width="6.44" height="27.87" transform="translate(-17.6 50.65) rotate(-44.94)"/>
+      <circle class="cls-9" cx="63.28" cy="57.46" r="5.76"/>
     </g>
+    <rect class="cls-6" x="57.17" y="29.38" width="4.4" height="5.5" rx="1.33" ry="1.33"/>
+    <rect class="cls-4" x="49.33" y="31.75" width="8.71" height=".76"/>
+    <path class="cls-2" d="M44.83,20.62l-2.17,2.4c-.41.45-.99.71-1.6.71h-12.13c-.61,0-1.19-.26-1.6-.71l-2.17-2.4c-.73-.81-1.95-.94-2.84-.31l-4.91,3.49c-.57.4-.91,1.06-.91,1.75v13.13c0,.7.34,1.35.91,1.75l4.91,3.49c.89.63,2.11.5,2.84-.31l2.17-2.4c.41-.45.99-.71,1.6-.71h12.13c.61,0,1.19.26,1.6.71l2.17,2.4c.73.81,1.95.94,2.84.31l4.91-3.49c.57-.4.91-1.06.91-1.75v-13.13c0-.7-.34-1.35-.91-1.75l-4.91-3.49c-.89-.63-2.11-.5-2.84.31Z"/>
+    <rect class="cls-7" x="20.84" y="25.74" width="28.49" height="12.5" rx="2.81" ry="2.81"/>
     <g>
-      <polygon class="cls-5" points="50.79 59.19 79.07 76.4 80.16 75.23 50.74 53.11 50.79 59.19"/>
-      <g>
-        <circle class="cls-4" cx="79.8" cy="75.27" r="2.32"/>
-        <circle class="cls-2" cx="79.8" cy="75.27" r="4.03"/>
-        <polyline class="cls-2" points="78.41 79.05 79.8 75.45 79.46 75.27 77.02 77.86"/>
-        <polyline class="cls-2" points="78.81 71.4 79.8 75.45 80.19 75.41 80.91 71.4"/>
-        <polyline class="cls-2" points="83.93 75.91 79.9 75.26 79.82 75.64 82.97 77.75"/>
-      </g>
+      <rect id="rect221" class="cls-8" x="28.49" y="25.74" width="6.5" height="12.59"/>
+      <rect id="rect231" class="cls-10" x="35" y="25.74" width="6.5" height="12.59"/>
     </g>
-    <path class="cls-6" d="M47.44,1.05v1.49c0,.57-.47,1.04-1.05,1.04h-3.2c-.57,0-1.04-.47-1.04-1.04v-1.49c0-.5.35-.92.81-1.02.07-.02.15-.03.23-.03h3.2c.07,0,.14.01.2.02.49.09.85.52.85,1.03Z"/>
-    <path class="cls-5" d="M46.59.02v.22c0,.4-.32.73-.73.73h-2.17c-.4,0-.73-.33-.73-.73V.03c.07-.02.15-.03.23-.03h3.2c.07,0,.14.01.2.02Z"/>
-    <g>
-      <line class="cls-3" x1="30.43" y1="70.31" x2="58.08" y2="70.31"/>
-      <rect class="cls-9" x="29.68" y="69.26" width="2.74" height="2.12" rx=".76" ry=".76"/>
-      <rect class="cls-9" x="56.03" y="69.26" width="2.74" height="2.12" rx=".76" ry=".76"/>
-    </g>
-    <line class="cls-1" x1="45" y1="78.21" x2="45" y2="69.36"/>
-    <g>
-      <path class="cls-7" d="M49.13,79.78c0-1.09-.88-1.97-1.97-1.97h-4.25c-1.09,0-1.97.88-1.97,1.97v1.59h8.2v-1.59Z"/>
-      <path class="cls-6" d="M40.94,81.36v2.66c0,1.09.88,1.97,1.97,1.97h4.25c1.09,0,1.97-.88,1.97-1.97v-2.66h-8.2Z"/>
-    </g>
-    <rect class="cls-9" x="41.11" y="4.19" width="8.14" height="12.39"/>
-    <path class="cls-5" d="M53.57,19.3l-1.94-1.94c-.23-.23-.37-.55-.37-.88v-7.62c0-.12-.02-.24-.05-.35l-1.58-5.35c-.16-.53-.64-.89-1.2-.89h-6.8c-.55,0-1.04.36-1.2.89l-1.58,5.35c-.03.12-.05.23-.05.35v7.62c0,.33-.13.65-.37.88l-1.94,1.94c-.23.23-.37.55-.37.88v26.82c0,.27.08.52.24.74l1,1.36c.16.21.24.47.24.74v12.6c0,.69.56,1.25,1.25,1.25s1.25.56,1.25,1.25v6.3c0,.69.56,1.25,1.25,1.25h7.36c.69,0,1.25-.56,1.25-1.25v-6.3c0-.69.56-1.25,1.25-1.25s1.25-.56,1.25-1.25v-12.6c0-.27.08-.52.24-.74l1-1.36c.16-.21.24-.47.24-.74v-26.82c0-.33-.13-.65-.37-.88ZM43.16,13.65c0,.21-.17.37-.37.37h-.83c-.21,0-.37-.17-.37-.37v-4.66c0-.21.17-.37.37-.37h.83c.21,0,.37.17.37.37v4.66ZM46.61,15.16c0,.35-.29.64-.64.64h-1.13c-.35,0-.64-.29-.64-.64V5.99c0-.35.29-.64.64-.64h1.13c.35,0,.64.29.64.64v9.18ZM49.25,13.65c0,.21-.17.37-.37.37h-.83c-.21,0-.37-.17-.37-.37v-4.66c0-.21.17-.37.37-.37h.83c.21,0,.37.17.37.37v4.66Z"/>
-    <rect class="cls-9" x="34.52" y="23.7" width="21.92" height="34.93" rx="2.85" ry="2.85"/>
-    <rect class="cls-8" x="39.93" y="35.64" width="11.11" height="5.88"/>
-    <rect class="cls-10" x="39.93" y="41.53" width="11.11" height="5.88"/>
   </g>
-  <g id="propeller_dot">
-    <circle id="propeller_dot2" class="cls-6" cx="85.3" cy="15.07" r=".11"/>
-    <circle id="propeller_dot1" class="cls-6" cx="4.83" cy="15.07" r=".14"/>
-    <circle id="propeller_dot3" class="cls-6" cx="79.79" cy="75.27" r=".18"/>
-    <circle id="propeller_dot4" class="cls-6" cx="10.23" cy="75.31" r=".14"/>
+  <g id="propeller_dots">
+    <circle id="prop_dot" class="cls-9" cx="6.87" cy="6.53" r=".99"/>
+    <circle id="prop_dot-2" data-name="prop_dot" class="cls-9" cx="63.28" cy="6.53" r=".78"/>
+    <circle id="prop_dot-3" data-name="prop_dot" class="cls-9" cx="63.28" cy="57.46" r=".78"/>
+    <circle id="prop_dot-4" data-name="prop_dot" class="cls-9" cx="6.87" cy="57.46" r=".39"/>
   </g>
 </svg>
