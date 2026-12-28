@@ -3,6 +3,7 @@ import propUrl from '../assets/drone/prop.svg';
 import groundUrl from '../assets/ground/ground.svg';
 import tankUrl from '../assets/tank/tank.svg';
 import droneIconUrl from '../assets/elements/drone_icon.svg';
+import explodedIconUrl from '../assets/elements/exploided.png';
 import heartUrl from '../assets/elements/heart.svg';
 import heartLostUrl from '../assets/elements/heart_lost.svg';
 import tankIconUrl from '../assets/elements/tank_icon.svg';
@@ -70,7 +71,7 @@ export const propAsset = {
 export const hudAssets = {
   heart: { remaining: heartUrl, spent: heartLostUrl, width: 20, height: 17 },
   drone: droneIconUrl,
-  tank: tankIconUrl,
+  tank: { url: tankIconUrl, hit: explodedIconUrl, width: 11, height: 7 },
 } as const;
 
 export const wallAsset = {

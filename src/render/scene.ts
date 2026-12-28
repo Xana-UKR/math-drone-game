@@ -48,16 +48,18 @@ const DRONE_MISS_ROTATION =
 /** Degrees per second of game time; adjacent props counter-rotate. */
 const PROP_SPIN_SPEED = 540;
 
-const HEART_SPACING = 48;
+const STATUS_WIDTH = 168;
+const STATUS_ROW_HEIGHT = 48;
+const STATUS_PADDING = 12;
+const HEART_SPACING = 52;
 const HEART_WIDTH = 36;
 const HEART_HEIGHT = HEART_WIDTH * hudAssets.heart.height / hudAssets.heart.width;
-
-const COUNTER_FONT_SIZE = 28;
-const COUNTER_ICON_SIZE = 26;
-const COUNTER_ICON_GAP = 10;
-const COUNTER_ROW_SPACING = 36;
-const COUNTER_COLOR = '#0b0f14';
-const COUNTER_COLOR_EMPTY = '#9aa4ae';
+const DRONE_ICON_SIZE = 32;
+const TANK_STATUS_COLUMNS = 5;
+const TANK_ICON_WIDTH = 22;
+const TANK_ICON_HEIGHT = TANK_ICON_WIDTH * hudAssets.tank.height / hudAssets.tank.width;
+const TANK_ICON_GAP_X = 6;
+const TANK_ICON_GAP_Y = 8;
 
 /**
  * Wall clock, not the fixed timestep: this is input debounce on a decorative overlay, not
@@ -109,11 +111,11 @@ export interface Scene {
  * Builds the SVG once: the ground, lane divider lines for `config.lanes`, the wall, and the base
  * area (DESIGN.md §3) right of it. Every lane terminates on the wall's left face, so widening
  * BASE_WIDTH or the wall also shortens `travel`, the pixels a tank covers in
- * `laneTraverseSeconds`. The base area carries one heart icon per `config.hearts`, with counters
- * for tanks left, drones left and tanks destroyed around the problem text (DESIGN.md §7).
+ * `laneTraverseSeconds`. The base area shows the problem, hearts, drones left and a grid with one
+ * icon per tank in the wave (DESIGN.md §7).
  * `sync(state)` then creates, moves and removes one `<g>` per tank, keyed by id, and one `<g>` for
  * the drone, in a layer above the tanks, spinning its props from `state.time`; swaps the wall's
- * damage stage and updates the hearts and counters, greying the drone count at zero; and shows or
+ * damage stage and updates the status panels, marking tanks destroyed by drones; and shows or
  * hides a full-screen end-of-run overlay, appended last so it sits above the drone layer too. The
  * overlay's title, counts, round duration and wrong-answer list (increment 4d/5b, DESIGN.md §16)
  * are built once, on the `playing` → ended edge, not every frame — the run is frozen by then, so
@@ -186,43 +188,84 @@ export function createScene(
   problemText.setAttribute('font-weight', 'bold');
   svg.appendChild(problemText);
 
-  // One icon per config.hearts, in a row above the problem, centred on the base area.
   const consoleCenterX = baseX + BASE_WIDTH / 2;
-  const heartsY = VIEWBOX_HEIGHT / 2 - 120;
-  const hearts = document.createElementNS(SVG_NS, 'g');
-  hearts.setAttribute('role', 'img');
+  const statusX = consoleCenterX - STATUS_WIDTH / 2;
+
+  function createStatusPanel(y: number, height: number, radius: number): SVGGElement {
+    const panel = document.createElementNS(SVG_NS, 'g');
+    panel.setAttribute('role', 'img');
+    panel.setAttribute('pointer-events', 'none');
+
+    const background = document.createElementNS(SVG_NS, 'rect');
+    background.setAttribute('x', String(statusX));
+    background.setAttribute('y', String(y));
+    background.setAttribute('width', String(STATUS_WIDTH));
+    background.setAttribute('height', String(height));
+    background.setAttribute('rx', String(radius));
+    background.setAttribute('fill', '#ffffff');
+    background.setAttribute('fill-opacity', '0.45');
+    panel.appendChild(background);
+    svg.appendChild(panel);
+    return panel;
+  }
+
+  const heartsTop = VIEWBOX_HEIGHT / 2 - 220;
+  const hearts = createStatusPanel(heartsTop, STATUS_ROW_HEIGHT, 10);
+  const heartsY = heartsTop + STATUS_ROW_HEIGHT / 2;
+  const heartRowWidth = HEART_WIDTH + Math.max(0, config.hearts - 1) * HEART_SPACING;
+  const heartScale = Math.min(1, (STATUS_WIDTH - 2 * STATUS_PADDING) / heartRowWidth);
+  const heartWidth = HEART_WIDTH * heartScale;
+  const heartHeight = HEART_HEIGHT * heartScale;
   const heartNodes: SVGImageElement[] = [];
   for (let i = 0; i < config.hearts; i += 1) {
-    const x = consoleCenterX + (i - (config.hearts - 1) / 2) * HEART_SPACING;
-    const heart = createImage(hudAssets.heart.remaining, x - HEART_WIDTH / 2,
-      heartsY - HEART_HEIGHT / 2, HEART_WIDTH, HEART_HEIGHT);
+    const x = consoleCenterX + (i - (config.hearts - 1) / 2) * HEART_SPACING * heartScale;
+    const heart = createImage(hudAssets.heart.remaining, x - heartWidth / 2,
+      heartsY - heartHeight / 2, heartWidth, heartHeight);
     hearts.appendChild(heart);
     heartNodes.push(heart);
   }
-  svg.appendChild(hearts);
   let shownHearts: number | undefined;
 
-  function createCounter(url: string, y: number): { icon: SVGImageElement; text: SVGTextElement } {
-    const x = baseX + 16;
-    const icon = createImage(url, x, y - COUNTER_ICON_SIZE / 2, COUNTER_ICON_SIZE, COUNTER_ICON_SIZE);
-    icon.setAttribute('aria-hidden', 'true');
-    svg.appendChild(icon);
+  const dronesTop = VIEWBOX_HEIGHT / 2 + 95;
+  const drones = createStatusPanel(dronesTop, STATUS_ROW_HEIGHT, 10);
+  const dronesY = dronesTop + STATUS_ROW_HEIGHT / 2;
+  const droneIcon = createImage(hudAssets.drone, statusX + STATUS_PADDING,
+    dronesY - DRONE_ICON_SIZE / 2, DRONE_ICON_SIZE, DRONE_ICON_SIZE);
+  drones.appendChild(droneIcon);
 
-    const text = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-    text.setAttribute('x', String(x + COUNTER_ICON_SIZE + COUNTER_ICON_GAP));
-    text.setAttribute('y', String(y));
-    text.setAttribute('dominant-baseline', 'central');
-    text.setAttribute('font-size', String(COUNTER_FONT_SIZE));
-    text.setAttribute('font-family', 'system-ui, sans-serif');
-    text.setAttribute('fill', COUNTER_COLOR);
-    svg.appendChild(text);
-    return { icon, text };
+  const dronesCount = document.createElementNS(SVG_NS, 'text');
+  dronesCount.setAttribute('x', String(statusX + STATUS_WIDTH - STATUS_PADDING));
+  dronesCount.setAttribute('y', String(dronesY));
+  dronesCount.setAttribute('text-anchor', 'end');
+  dronesCount.setAttribute('dominant-baseline', 'central');
+  dronesCount.setAttribute('font-size', '30');
+  dronesCount.setAttribute('font-family', 'system-ui, sans-serif');
+  dronesCount.setAttribute('font-weight', 'bold');
+  dronesCount.setAttribute('fill', '#202b23');
+  drones.appendChild(dronesCount);
+  let shownDrones: number | undefined;
+
+  const tanksTop = dronesTop + STATUS_ROW_HEIGHT + STATUS_PADDING;
+  const tankRows = Math.max(1, Math.ceil(config.waveSize / TANK_STATUS_COLUMNS));
+  const tankGridWidth = TANK_STATUS_COLUMNS * (TANK_ICON_WIDTH + TANK_ICON_GAP_X) - TANK_ICON_GAP_X;
+  const tankGridHeight = tankRows * (TANK_ICON_HEIGHT + TANK_ICON_GAP_Y) - TANK_ICON_GAP_Y;
+  const tankGridScale = Math.min(1, (VIEWBOX_HEIGHT - tanksTop - 3 * STATUS_PADDING) / tankGridHeight);
+  const tanksStatus = createStatusPanel(tanksTop, tankGridHeight * tankGridScale + 2 * STATUS_PADDING, 18);
+  const tankGridX = consoleCenterX - tankGridWidth * tankGridScale / 2;
+  const tankGridY = tanksTop + STATUS_PADDING;
+  const tankIconWidth = TANK_ICON_WIDTH * tankGridScale;
+  const tankIconHeight = TANK_ICON_HEIGHT * tankGridScale;
+  const tankHitNodes: SVGImageElement[] = [];
+  for (let i = 0; i < config.waveSize; i += 1) {
+    const x = tankGridX + (i % TANK_STATUS_COLUMNS) * (TANK_ICON_WIDTH + TANK_ICON_GAP_X) * tankGridScale;
+    const y = tankGridY + Math.floor(i / TANK_STATUS_COLUMNS) * (TANK_ICON_HEIGHT + TANK_ICON_GAP_Y) * tankGridScale;
+    tanksStatus.appendChild(createImage(hudAssets.tank.url, x, y, tankIconWidth, tankIconHeight));
+    const hit = createImage(hudAssets.tank.hit, x, y, tankIconWidth, tankIconHeight);
+    hit.setAttribute('display', 'none');
+    tanksStatus.appendChild(hit);
+    tankHitNodes.push(hit);
   }
-
-  const tanksLeft = createCounter(hudAssets.tank, (heartsY + VIEWBOX_HEIGHT / 2) / 2);
-  const dronesY = VIEWBOX_HEIGHT / 2 + 90;
-  const drones = createCounter(hudAssets.drone, dronesY);
-  const destroyed = createCounter(hudAssets.tank, dronesY + COUNTER_ROW_SPACING);
+  let shownHits: number | undefined;
 
   const tankLayer = document.createElementNS(SVG_NS, 'g');
   svg.appendChild(tankLayer);
@@ -446,12 +489,21 @@ export function createScene(
       wallImage.setAttribute('href', wallAsset.urls[hits] ?? wallAsset.urls[0]);
     }
 
-    tanksLeft.text.textContent = `Tanks left ${state.tanks.length + state.pending.length}`;
+    if (state.drones !== shownDrones) {
+      shownDrones = state.drones;
+      drones.setAttribute('aria-label', `Drones left: ${state.drones}`);
+      dronesCount.textContent = String(state.drones);
+      droneIcon.setAttribute('opacity', state.drones === 0 ? '0.5' : '1');
+    }
 
-    drones.text.textContent = `Drones ${state.drones}`;
-    drones.text.setAttribute('fill', state.drones === 0 ? COUNTER_COLOR_EMPTY : COUNTER_COLOR);
-    drones.icon.setAttribute('opacity', state.drones === 0 ? '0.5' : '1');
-    destroyed.text.textContent = `Destroyed ${state.correct}`;
+    if (state.correct !== shownHits) {
+      shownHits = state.correct;
+      tanksStatus.setAttribute('aria-label', `Tanks hit: ${state.correct} of ${config.waveSize}`);
+      // Mark the last tanks first, working back through the grid from the bottom row.
+      tankHitNodes.forEach((hit, i) => {
+        hit.setAttribute('display', i >= tankHitNodes.length - state.correct ? 'inline' : 'none');
+      });
+    }
 
     const isEnded = state.outcome !== 'playing';
     overlay.setAttribute('display', isEnded ? 'inline' : 'none');
