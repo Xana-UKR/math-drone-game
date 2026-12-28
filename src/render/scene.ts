@@ -1,5 +1,5 @@
 import type { Config, GameState } from '../core/types';
-import { droneAsset, explosionAssets, groundAsset, propAsset, tankAsset, wallAsset } from './assets';
+import { droneAsset, explosionAssets, groundAsset, hudAssets, propAsset, tankAsset, wallAsset } from './assets';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -35,37 +35,29 @@ const DRONE_MIN_Y = Math.min(0, ...propOffsets.map((p) => p.y));
 const DRONE_MAX_Y = Math.max(droneAsset.height, ...propOffsets.map((p) => p.y + propAsset.height));
 const DRONE_CENTER_X = (DRONE_MIN_X + DRONE_MAX_X) / 2;
 const DRONE_CENTER_Y = (DRONE_MIN_Y + DRONE_MAX_Y) / 2;
-/** About 100 units across, props included. */
-const DRONE_SCALE = 100 / (DRONE_MAX_X - DRONE_MIN_X);
-/** Front-to-back on screen: the art faces up, so its height becomes its length along travel. */
-const DRONE_LENGTH = (DRONE_MAX_Y - DRONE_MIN_Y) * DRONE_SCALE;
-/**
- * The core-x mapping below aligns a tank's *nose* to the wall at x = 1, so it is offset by half a
- * tank width. The drone shares that mapping (see `sync`) but is shorter, so without correcting
- * for the length difference its own nose would start short of the wall — a drone appearing in
- * open ground rather than launching from the wall (DESIGN.md §4).
- */
-const DRONE_NOSE_OFFSET = (TANK_WIDTH - DRONE_LENGTH) / 2;
-/** The art's front faces up (−y); rotating by this turns it to face +x. */
-const DRONE_FRONT_ANGLE = -90;
-const DRONE_HIT_ROTATION = 180 - DRONE_FRONT_ANGLE;
+/** Front-to-back size on the board. The camera faces left, so the length spans the art's x axis. */
+const DRONE_LENGTH = 100;
+const DRONE_SCALE = DRONE_LENGTH / (DRONE_MAX_X - DRONE_MIN_X);
+/** Align the rear edge of the drone with the wall face at launch. */
+const DRONE_LAUNCH_OFFSET = (TANK_WIDTH - DRONE_LENGTH) / 2;
+/** A hit flies straight to the left. */
+const DRONE_HIT_ROTATION = 180 - droneAsset.frontAngle;
 /** A miss flies from top-right to bottom-left (see `sync`). */
 const DRONE_MISS_ROTATION =
-  (Math.atan2(VIEWBOX_HEIGHT, -VIEWBOX_WIDTH) * 180) / Math.PI - DRONE_FRONT_ANGLE;
+  (Math.atan2(VIEWBOX_HEIGHT, -VIEWBOX_WIDTH) * 180) / Math.PI - droneAsset.frontAngle;
 /** Degrees per second of game time; adjacent props counter-rotate. */
-const PROP_SPIN_SPEED = 0;
+const PROP_SPIN_SPEED = 540;
 
-/** Spent-heart glyphs sit at the same spot the remaining ones would, just greyed. */
-const HEART_COLOR_REMAINING = '#d94f4f';
-const HEART_COLOR_SPENT = '#9aa4ae';
 const HEART_SPACING = 48;
-const HEART_FONT_SIZE = 36;
+const HEART_WIDTH = 36;
+const HEART_HEIGHT = HEART_WIDTH * hudAssets.heart.height / hudAssets.heart.width;
 
-/** The drone/destroyed counters sit below the problem, each other's own row. */
 const COUNTER_FONT_SIZE = 28;
+const COUNTER_ICON_SIZE = 26;
+const COUNTER_ICON_GAP = 10;
+const COUNTER_ROW_SPACING = 36;
 const COUNTER_COLOR = '#0b0f14';
-/** Same grey as a spent heart — a refused tap reads as "I'm out", not as a bug. */
-const COUNTER_COLOR_EMPTY = HEART_COLOR_SPENT;
+const COUNTER_COLOR_EMPTY = '#9aa4ae';
 
 /**
  * Wall clock, not the fixed timestep: this is input debounce on a decorative overlay, not
@@ -117,12 +109,11 @@ export interface Scene {
  * Builds the SVG once: the ground, lane divider lines for `config.lanes`, the wall, and the base
  * area (DESIGN.md §3) right of it. Every lane terminates on the wall's left face, so widening
  * BASE_WIDTH or the wall also shortens `travel`, the pixels a tank covers in
- * `laneTraverseSeconds`. The base area carries one heart glyph per `config.hearts`, above the
- * problem text, and two counters below it: drones left and tanks destroyed (DESIGN.md §7).
+ * `laneTraverseSeconds`. The base area carries one heart icon per `config.hearts`, with counters
+ * for tanks left, drones left and tanks destroyed around the problem text (DESIGN.md §7).
  * `sync(state)` then creates, moves and removes one `<g>` per tank, keyed by id, and one `<g>` for
  * the drone, in a layer above the tanks, spinning its props from `state.time`; swaps the wall's
- * damage stage and recolours the hearts from `state.hearts`; updates the two
- * counters from `state.drones` and `state.correct`, greying the drone count at zero; and shows or
+ * damage stage and updates the hearts and counters, greying the drone count at zero; and shows or
  * hides a full-screen end-of-run overlay, appended last so it sits above the drone layer too. The
  * overlay's title, counts, round duration and wrong-answer list (increment 4d/5b, DESIGN.md §16)
  * are built once, on the `playing` → ended edge, not every frame — the run is frozen by then, so
@@ -195,56 +186,43 @@ export function createScene(
   problemText.setAttribute('font-weight', 'bold');
   svg.appendChild(problemText);
 
-  // One ♥ per config.hearts, in a row above the problem, centred on the base area.
+  // One icon per config.hearts, in a row above the problem, centred on the base area.
   const consoleCenterX = baseX + BASE_WIDTH / 2;
   const heartsY = VIEWBOX_HEIGHT / 2 - 120;
-  const heartNodes: SVGTextElement[] = [];
+  const hearts = document.createElementNS(SVG_NS, 'g');
+  hearts.setAttribute('role', 'img');
+  const heartNodes: SVGImageElement[] = [];
   for (let i = 0; i < config.hearts; i += 1) {
-    const heart = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-    heart.setAttribute('x', String(consoleCenterX + (i - (config.hearts - 1) / 2) * HEART_SPACING));
-    heart.setAttribute('y', String(heartsY));
-    heart.setAttribute('text-anchor', 'middle');
-    heart.setAttribute('dominant-baseline', 'central');
-    heart.setAttribute('font-size', String(HEART_FONT_SIZE));
-    heart.setAttribute('font-family', 'system-ui, sans-serif');
-    heart.textContent = '♥';
-    svg.appendChild(heart);
+    const x = consoleCenterX + (i - (config.hearts - 1) / 2) * HEART_SPACING;
+    const heart = createImage(hudAssets.heart.remaining, x - HEART_WIDTH / 2,
+      heartsY - HEART_HEIGHT / 2, HEART_WIDTH, HEART_HEIGHT);
+    hearts.appendChild(heart);
     heartNodes.push(heart);
   }
+  svg.appendChild(hearts);
+  let shownHearts: number | undefined;
 
-  // "Tanks left" (increment 4c) sits between the hearts row and the problem text, same style as
-  // the hearts/drones/destroyed counters — the wave's own countdown, distinct from the drone pool.
-  const tanksLeftText = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-  tanksLeftText.setAttribute('x', String(consoleCenterX));
-  tanksLeftText.setAttribute('y', String((heartsY + VIEWBOX_HEIGHT / 2) / 2));
-  tanksLeftText.setAttribute('text-anchor', 'middle');
-  tanksLeftText.setAttribute('dominant-baseline', 'central');
-  tanksLeftText.setAttribute('font-size', String(COUNTER_FONT_SIZE));
-  tanksLeftText.setAttribute('font-family', 'system-ui, sans-serif');
-  tanksLeftText.setAttribute('fill', COUNTER_COLOR);
-  svg.appendChild(tanksLeftText);
+  function createCounter(url: string, y: number): { icon: SVGImageElement; text: SVGTextElement } {
+    const x = baseX + 16;
+    const icon = createImage(url, x, y - COUNTER_ICON_SIZE / 2, COUNTER_ICON_SIZE, COUNTER_ICON_SIZE);
+    icon.setAttribute('aria-hidden', 'true');
+    svg.appendChild(icon);
 
-  // Two counters below the problem — drones left and tanks destroyed (DESIGN.md §7) — each its
-  // own row, with enough gap from problemText's own font-size (40, centred on the same y) that
-  // neither ever overlaps it.
-  const dronesText = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-  dronesText.setAttribute('x', String(consoleCenterX));
-  dronesText.setAttribute('y', String(VIEWBOX_HEIGHT / 2 + 90));
-  dronesText.setAttribute('text-anchor', 'middle');
-  dronesText.setAttribute('dominant-baseline', 'central');
-  dronesText.setAttribute('font-size', String(COUNTER_FONT_SIZE));
-  dronesText.setAttribute('font-family', 'system-ui, sans-serif');
-  svg.appendChild(dronesText);
+    const text = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
+    text.setAttribute('x', String(x + COUNTER_ICON_SIZE + COUNTER_ICON_GAP));
+    text.setAttribute('y', String(y));
+    text.setAttribute('dominant-baseline', 'central');
+    text.setAttribute('font-size', String(COUNTER_FONT_SIZE));
+    text.setAttribute('font-family', 'system-ui, sans-serif');
+    text.setAttribute('fill', COUNTER_COLOR);
+    svg.appendChild(text);
+    return { icon, text };
+  }
 
-  const destroyedText = document.createElementNS(SVG_NS, 'text') as SVGTextElement;
-  destroyedText.setAttribute('x', String(consoleCenterX));
-  destroyedText.setAttribute('y', String(VIEWBOX_HEIGHT / 2 + 90 + HEART_FONT_SIZE));
-  destroyedText.setAttribute('text-anchor', 'middle');
-  destroyedText.setAttribute('dominant-baseline', 'central');
-  destroyedText.setAttribute('font-size', String(COUNTER_FONT_SIZE));
-  destroyedText.setAttribute('font-family', 'system-ui, sans-serif');
-  destroyedText.setAttribute('fill', COUNTER_COLOR);
-  svg.appendChild(destroyedText);
+  const tanksLeft = createCounter(hudAssets.tank, (heartsY + VIEWBOX_HEIGHT / 2) / 2);
+  const dronesY = VIEWBOX_HEIGHT / 2 + 90;
+  const drones = createCounter(hudAssets.drone, dronesY);
+  const destroyed = createCounter(hudAssets.tank, dronesY + COUNTER_ROW_SPACING);
 
   const tankLayer = document.createElementNS(SVG_NS, 'g');
   svg.appendChild(tankLayer);
@@ -454,10 +432,12 @@ export function createScene(
     const { problem } = state;
     problemText.textContent = problem === null ? '' : `${problem.a} ${problem.op} ${problem.b} = ?`;
 
-    for (let i = 0; i < heartNodes.length; i += 1) {
-      const heart = heartNodes[i];
-      if (heart === undefined) continue;
-      heart.setAttribute('fill', i < state.hearts ? HEART_COLOR_REMAINING : HEART_COLOR_SPENT);
+    if (state.hearts !== shownHearts) {
+      shownHearts = state.hearts;
+      hearts.setAttribute('aria-label', `Hearts remaining: ${state.hearts}`);
+      heartNodes.forEach((heart, i) => {
+        heart.setAttribute('href', i < state.hearts ? hudAssets.heart.remaining : hudAssets.heart.spent);
+      });
     }
 
     const hits = Math.min(Math.max(config.hearts - state.hearts, 0), wallAsset.urls.length - 1);
@@ -466,11 +446,12 @@ export function createScene(
       wallImage.setAttribute('href', wallAsset.urls[hits] ?? wallAsset.urls[0]);
     }
 
-    tanksLeftText.textContent = `Tanks left ${state.tanks.length + state.pending.length}`;
+    tanksLeft.text.textContent = `Tanks left ${state.tanks.length + state.pending.length}`;
 
-    dronesText.textContent = `Drones ${state.drones}`;
-    dronesText.setAttribute('fill', state.drones === 0 ? COUNTER_COLOR_EMPTY : COUNTER_COLOR);
-    destroyedText.textContent = `Destroyed ${state.correct}`;
+    drones.text.textContent = `Drones ${state.drones}`;
+    drones.text.setAttribute('fill', state.drones === 0 ? COUNTER_COLOR_EMPTY : COUNTER_COLOR);
+    drones.icon.setAttribute('opacity', state.drones === 0 ? '0.5' : '1');
+    destroyed.text.textContent = `Destroyed ${state.correct}`;
 
     const isEnded = state.outcome !== 'playing';
     overlay.setAttribute('display', isEnded ? 'inline' : 'none');
@@ -518,14 +499,11 @@ export function createScene(
     } else {
       if (droneNode === null) droneNode = createDroneNode();
 
-      // `hit` shares the tanks' own spawnX/travel mapping, so the drawn impact coincides with
-      // core's impact condition — plus DRONE_NOSE_OFFSET, which puts the drone's nose where a
-      // tank's nose would be rather than its centre. `miss` is a decorative diagonal derived from
-      // the single core scalar: top-right corner (x=1) to bottom-left (x=0) — core owns the
-      // scalar, the diagonal is render's to draw.
+      // `hit` uses the tanks' spawnX/travel mapping with an offset for the drone's length.
+      // `miss` maps the same core scalar to a diagonal from top-right (x=1) to bottom-left (x=0).
       const [x, y] =
         drone.kind === 'hit'
-          ? [spawnX + drone.x * travel + DRONE_NOSE_OFFSET, (drone.lane + 0.5) * laneHeight]
+          ? [spawnX + drone.x * travel + DRONE_LAUNCH_OFFSET, (drone.lane + 0.5) * laneHeight]
           : [drone.x * VIEWBOX_WIDTH, (1 - drone.x) * VIEWBOX_HEIGHT];
       const rotation = drone.kind === 'hit' ? DRONE_HIT_ROTATION : DRONE_MISS_ROTATION;
       droneNode.g.setAttribute(

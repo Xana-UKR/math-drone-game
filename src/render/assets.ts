@@ -2,6 +2,10 @@ import droneUrl from '../assets/drone/drone.svg';
 import propUrl from '../assets/drone/prop.svg';
 import groundUrl from '../assets/ground/ground.svg';
 import tankUrl from '../assets/tank/tank.svg';
+import droneIconUrl from '../assets/elements/drone_icon.svg';
+import heartUrl from '../assets/elements/heart.svg';
+import heartLostUrl from '../assets/elements/heart_lost.svg';
+import tankIconUrl from '../assets/elements/tank_icon.svg';
 import wall1Url from '../assets/wall/wall1.svg';
 import wall2Url from '../assets/wall/wall2.svg';
 import wall3Url from '../assets/wall/wall3.svg';
@@ -19,7 +23,7 @@ import wallExplosion5 from '../assets/effects/explosion_wall/explosion5.png';
 
 /**
  * The asset manifest (DESIGN.md §13): each asset's URL, artboard size, and anchors, all in the
- * asset's own artboard units. Measured from the files on 2026-12-27.
+ * asset's own artboard units.
  */
 
 export interface Point {
@@ -43,23 +47,30 @@ export const tankAsset = {
 
 export const droneAsset = {
   url: droneUrl,
-  width: 90,
-  height: 86,
-  front: 'up',
-  /** `propeller_dot1–4`: the hub position of each prop. */
+  width: 70,
+  height: 64,
+  /** The camera points left. SVG angles start at +x and increase clockwise. */
+  frontAngle: 180,
+  /** Hub positions from `propeller_dots`, ordered clockwise from the top left. */
   propDots: [
-    { x: 4.83, y: 15.07 },
-    { x: 85.3, y: 15.07 },
-    { x: 79.79, y: 75.27 },
-    { x: 10.23, y: 75.31 },
+    { x: 6.87, y: 6.53 },
+    { x: 63.28, y: 6.53 },
+    { x: 63.28, y: 57.46 },
+    { x: 6.87, y: 57.46 },
   ] satisfies Point[],
 } as const;
 
 export const propAsset = {
   url: propUrl,
-  width: 56.8,
-  height: 56.87,
-  hub: { x: 28.4, y: 28.43 } satisfies Point,
+  width: 30,
+  height: 30,
+  hub: { x: 14.93, y: 15 } satisfies Point,
+} as const;
+
+export const hudAssets = {
+  heart: { remaining: heartUrl, spent: heartLostUrl, width: 20, height: 17 },
+  drone: droneIconUrl,
+  tank: tankIconUrl,
 } as const;
 
 export const wallAsset = {
