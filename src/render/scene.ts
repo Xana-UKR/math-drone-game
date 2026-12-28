@@ -1,5 +1,6 @@
+import type { Rng } from '../core/rng';
 import type { Config, GameState } from '../core/types';
-import { droneAsset, explosionAssets, groundAsset, hudAssets, propAsset, tankAsset, wallAsset } from './assets';
+import { droneAsset, explosionAssets, groundAsset, hudAssets, propAsset, tankAsset, tankFireAsset, wallAsset } from './assets';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -13,6 +14,10 @@ const BASE_WIDTH = 240;
 const TANK_SCALE = 0.5;
 const TANK_WIDTH = tankAsset.width * TANK_SCALE;
 const TANK_HEIGHT = tankAsset.height * TANK_SCALE;
+const TANK_MUZZLE_X = (tankAsset.noseX - tankAsset.width / 2) * TANK_SCALE;
+const TANK_MUZZLE_Y = (tankAsset.muzzleY - tankAsset.height / 2) * TANK_SCALE;
+const TANK_FIRE_MIN_SECONDS = 1;
+const TANK_FIRE_MAX_SECONDS = 2;
 /** Sized so a 3-digit "100" fits inside the 80×50 on-screen number panel. */
 const TANK_NUMBER_FONT_SIZE = 38;
 const TANK_NUMBER_X =
@@ -54,12 +59,13 @@ const STATUS_PADDING = 12;
 const HEART_SPACING = 52;
 const HEART_WIDTH = 36;
 const HEART_HEIGHT = HEART_WIDTH * hudAssets.heart.height / hudAssets.heart.width;
-const DRONE_ICON_SIZE = 32;
-const TANK_STATUS_COLUMNS = 5;
-const TANK_ICON_WIDTH = 22;
-const TANK_ICON_HEIGHT = TANK_ICON_WIDTH * hudAssets.tank.height / hudAssets.tank.width;
-const TANK_ICON_GAP_X = 6;
-const TANK_ICON_GAP_Y = 8;
+const STATUS_GRID_COLUMNS = 5;
+const STATUS_ICON_WIDTH = 22;
+const TANK_ICON_HEIGHT = STATUS_ICON_WIDTH * hudAssets.tank.height / hudAssets.tank.width;
+const STATUS_ICON_GAP_X = 6;
+const STATUS_ICON_GAP_Y = 8;
+const RESUPPLY_DURATION_MS = 500;
+const RESUPPLY_GOLD = '#ffd45c';
 
 /**
  * Wall clock, not the fixed timestep: this is input debounce on a decorative overlay, not
@@ -111,11 +117,11 @@ export interface Scene {
  * Builds the SVG once: the ground, lane divider lines for `config.lanes`, the wall, and the base
  * area (DESIGN.md §3) right of it. Every lane terminates on the wall's left face, so widening
  * BASE_WIDTH or the wall also shortens `travel`, the pixels a tank covers in
- * `laneTraverseSeconds`. The base area shows the problem, hearts, drones left and a grid with one
- * icon per tank in the wave (DESIGN.md §7).
+ * `laneTraverseSeconds`. The base area shows the problem, hearts, one icon per available drone,
+ * and one icon per tank in the wave (DESIGN.md §7).
  * `sync(state)` then creates, moves and removes one `<g>` per tank, keyed by id, and one `<g>` for
  * the drone, in a layer above the tanks, spinning its props from `state.time`; swaps the wall's
- * damage stage and updates the status panels, marking tanks destroyed by drones; and shows or
+ * damage stage and updates the status panels, marking tanks as they leave the wave; and shows or
  * hides a full-screen end-of-run overlay, appended last so it sits above the drone layer too. The
  * overlay's title, counts, round duration and wrong-answer list (increment 4d/5b, DESIGN.md §16)
  * are built once, on the `playing` → ended edge, not every frame — the run is frozen by then, so
@@ -127,6 +133,7 @@ export interface Scene {
  */
 export function createScene(
   config: Config,
+  effectsRng: Rng,
   onSelectTank: (tankId: number) => void,
   onRestart: () => void,
 ): Scene {
@@ -227,45 +234,44 @@ export function createScene(
   let shownHearts: number | undefined;
 
   const dronesTop = VIEWBOX_HEIGHT / 2 + 95;
-  const drones = createStatusPanel(dronesTop, STATUS_ROW_HEIGHT, 10);
-  const dronesY = dronesTop + STATUS_ROW_HEIGHT / 2;
-  const droneIcon = createImage(hudAssets.drone, statusX + STATUS_PADDING,
-    dronesY - DRONE_ICON_SIZE / 2, DRONE_ICON_SIZE, DRONE_ICON_SIZE);
-  drones.appendChild(droneIcon);
+  const statusRows = Math.max(1, Math.ceil(config.waveSize / STATUS_GRID_COLUMNS));
+  const statusGridWidth = STATUS_GRID_COLUMNS * (STATUS_ICON_WIDTH + STATUS_ICON_GAP_X) - STATUS_ICON_GAP_X;
+  const droneGridHeight = statusRows * (STATUS_ICON_WIDTH + STATUS_ICON_GAP_Y) - STATUS_ICON_GAP_Y;
+  const tankGridHeight = statusRows * (TANK_ICON_HEIGHT + STATUS_ICON_GAP_Y) - STATUS_ICON_GAP_Y;
+  // Reserve padding within both panels, between them and below the tank panel.
+  const availableGridHeight = VIEWBOX_HEIGHT - dronesTop - 6 * STATUS_PADDING;
+  const statusScale = Math.min(1, availableGridHeight / (droneGridHeight + tankGridHeight));
+  const dronePanelHeight = droneGridHeight * statusScale + 2 * STATUS_PADDING;
+  const drones = createStatusPanel(dronesTop, dronePanelHeight, 18);
+  const tanksTop = dronesTop + dronePanelHeight + STATUS_PADDING;
+  const tanksStatus = createStatusPanel(tanksTop, tankGridHeight * statusScale + 2 * STATUS_PADDING, 18);
 
-  const dronesCount = document.createElementNS(SVG_NS, 'text');
-  dronesCount.setAttribute('x', String(statusX + STATUS_WIDTH - STATUS_PADDING));
-  dronesCount.setAttribute('y', String(dronesY));
-  dronesCount.setAttribute('text-anchor', 'end');
-  dronesCount.setAttribute('dominant-baseline', 'central');
-  dronesCount.setAttribute('font-size', '30');
-  dronesCount.setAttribute('font-family', 'system-ui, sans-serif');
-  dronesCount.setAttribute('font-weight', 'bold');
-  dronesCount.setAttribute('fill', '#202b23');
-  drones.appendChild(dronesCount);
-  let shownDrones: number | undefined;
-
-  const tanksTop = dronesTop + STATUS_ROW_HEIGHT + STATUS_PADDING;
-  const tankRows = Math.max(1, Math.ceil(config.waveSize / TANK_STATUS_COLUMNS));
-  const tankGridWidth = TANK_STATUS_COLUMNS * (TANK_ICON_WIDTH + TANK_ICON_GAP_X) - TANK_ICON_GAP_X;
-  const tankGridHeight = tankRows * (TANK_ICON_HEIGHT + TANK_ICON_GAP_Y) - TANK_ICON_GAP_Y;
-  const tankGridScale = Math.min(1, (VIEWBOX_HEIGHT - tanksTop - 3 * STATUS_PADDING) / tankGridHeight);
-  const tanksStatus = createStatusPanel(tanksTop, tankGridHeight * tankGridScale + 2 * STATUS_PADDING, 18);
-  const tankGridX = consoleCenterX - tankGridWidth * tankGridScale / 2;
-  const tankGridY = tanksTop + STATUS_PADDING;
-  const tankIconWidth = TANK_ICON_WIDTH * tankGridScale;
-  const tankIconHeight = TANK_ICON_HEIGHT * tankGridScale;
-  const tankHitNodes: SVGImageElement[] = [];
+  const statusGridX = consoleCenterX - statusGridWidth * statusScale / 2;
+  const statusIconWidth = STATUS_ICON_WIDTH * statusScale;
+  const tankIconHeight = TANK_ICON_HEIGHT * statusScale;
+  const droneIcons: { image: SVGImageElement; x: number; y: number }[] = [];
+  const tankMarkers: SVGImageElement[] = [];
+  // The drone pool starts at the wave size. Resupply only returns drones already spent.
   for (let i = 0; i < config.waveSize; i += 1) {
-    const x = tankGridX + (i % TANK_STATUS_COLUMNS) * (TANK_ICON_WIDTH + TANK_ICON_GAP_X) * tankGridScale;
-    const y = tankGridY + Math.floor(i / TANK_STATUS_COLUMNS) * (TANK_ICON_HEIGHT + TANK_ICON_GAP_Y) * tankGridScale;
-    tanksStatus.appendChild(createImage(hudAssets.tank.url, x, y, tankIconWidth, tankIconHeight));
-    const hit = createImage(hudAssets.tank.hit, x, y, tankIconWidth, tankIconHeight);
-    hit.setAttribute('display', 'none');
-    tanksStatus.appendChild(hit);
-    tankHitNodes.push(hit);
+    const column = i % STATUS_GRID_COLUMNS;
+    const row = Math.floor(i / STATUS_GRID_COLUMNS);
+    const x = statusGridX + column * (STATUS_ICON_WIDTH + STATUS_ICON_GAP_X) * statusScale;
+    const droneY = dronesTop + STATUS_PADDING + row * (STATUS_ICON_WIDTH + STATUS_ICON_GAP_Y) * statusScale;
+    const droneIcon = createImage(hudAssets.drone, x, droneY, statusIconWidth, statusIconWidth);
+    droneIcon.style.transformBox = 'fill-box';
+    droneIcon.style.transformOrigin = 'center';
+    drones.appendChild(droneIcon);
+    droneIcons.push({ image: droneIcon, x: x + statusIconWidth / 2, y: droneY + statusIconWidth / 2 });
+
+    const tankY = tanksTop + STATUS_PADDING + row * (TANK_ICON_HEIGHT + STATUS_ICON_GAP_Y) * statusScale;
+    tanksStatus.appendChild(createImage(hudAssets.tank.url, x, tankY, statusIconWidth, tankIconHeight));
+    const marker = createImage(hudAssets.tank.hit, x, tankY, statusIconWidth, tankIconHeight);
+    marker.setAttribute('display', 'none');
+    tanksStatus.appendChild(marker);
+    tankMarkers.push(marker);
   }
-  let shownHits: number | undefined;
+  let shownDrones: number | undefined;
+  let shownTanksRemaining: number | undefined;
 
   const tankLayer = document.createElementNS(SVG_NS, 'g');
   svg.appendChild(tankLayer);
@@ -373,8 +379,58 @@ export function createScene(
   svg.appendChild(effectLayer);
   const effects: { image: SVGImageElement; frames: readonly string[]; fps: number; started: number }[] = [];
 
+  function celebrateResupply(droneCount: number): void {
+    const restored = droneIcons[droneCount - 1];
+    if (restored === undefined) return;
+
+    restored.image.animate([
+      { transform: 'scale(0.72)' },
+      { transform: 'scale(1.25)', offset: 0.3 },
+      { transform: 'scale(1)' },
+    ], { duration: RESUPPLY_DURATION_MS, easing: 'ease-out' });
+
+    const celebration = document.createElementNS(SVG_NS, 'g');
+    celebration.setAttribute('aria-hidden', 'true');
+    celebration.setAttribute('transform', `translate(${restored.x}, ${restored.y})`);
+
+    const glow = document.createElementNS(SVG_NS, 'circle');
+    glow.setAttribute('r', String(statusIconWidth * 0.65));
+    glow.setAttribute('fill', RESUPPLY_GOLD);
+    glow.style.transformBox = 'fill-box';
+    glow.style.transformOrigin = 'center';
+    celebration.appendChild(glow);
+
+    const plusOne = document.createElementNS(SVG_NS, 'text');
+    plusOne.setAttribute('y', String(-statusIconWidth / 2 - 4));
+    plusOne.setAttribute('text-anchor', 'middle');
+    plusOne.setAttribute('font-family', 'system-ui, sans-serif');
+    plusOne.setAttribute('font-size', '20');
+    plusOne.setAttribute('font-weight', 'bold');
+    plusOne.setAttribute('fill', RESUPPLY_GOLD);
+    plusOne.setAttribute('stroke', '#493517');
+    plusOne.setAttribute('stroke-width', '2');
+    plusOne.setAttribute('paint-order', 'stroke');
+    plusOne.textContent = '+1';
+    celebration.appendChild(plusOne);
+    effectLayer.appendChild(celebration);
+
+    glow.animate([
+      { transform: 'scale(0.75)', opacity: 0.55 },
+      { transform: 'scale(1.5)', opacity: 0 },
+    ], { duration: RESUPPLY_DURATION_MS, easing: 'ease-out' });
+
+    const rise = plusOne.animate([
+      { transform: 'translateY(0)', opacity: 1 },
+      { opacity: 1, offset: 0.45 },
+      { transform: 'translateY(-22px)', opacity: 0 },
+    ], { duration: RESUPPLY_DURATION_MS, easing: 'ease-out' });
+    rise.onfinish = () => celebration.remove();
+  }
+
   function observeStep(before: GameState, after: GameState, now: number): void {
     if (before.outcome !== 'playing') return;
+    if (after.drones > before.drones) celebrateResupply(after.drones);
+
     const remaining = new Set(after.tanks.map((tank) => tank.id));
     const hitId = after.correct > before.correct && before.drone?.kind === 'hit'
       ? before.drone.targetId : null;
@@ -439,6 +495,47 @@ export function createScene(
     return { g, label };
   }
 
+  function tankFireDelay(): number {
+    return TANK_FIRE_MIN_SECONDS + effectsRng.next() * (TANK_FIRE_MAX_SECONDS - TANK_FIRE_MIN_SECONDS);
+  }
+
+  const [firstShotFrame] = tankFireAsset.frames;
+  const tankFlash = createImage(firstShotFrame.url, -firstShotFrame.width / 2, 0,
+    firstShotFrame.width, firstShotFrame.height);
+  // The flash art extends down from its top edge. Rotate it to follow the right-facing barrel.
+  tankFlash.setAttribute('transform',
+    `translate(${TANK_MUZZLE_X}, ${TANK_MUZZLE_Y}) rotate(-90) scale(${tankFireAsset.scale})`);
+  tankFlash.setAttribute('pointer-events', 'none');
+  let nextTankFireAt = tankFireDelay();
+  let tankFire: { tankId: number; startedAt: number } | null = null;
+
+  function syncTankFire(state: GameState): void {
+    if (state.outcome === 'playing' && state.time >= nextTankFireAt && state.tanks.length > 0) {
+      const tank = state.tanks[effectsRng.int(0, state.tanks.length)];
+      const tankNode = tank === undefined ? undefined : tankNodes.get(tank.id);
+      if (tank !== undefined && tankNode !== undefined) {
+        tankNode.g.appendChild(tankFlash);
+        tankFire = { tankId: tank.id, startedAt: state.time };
+        nextTankFireAt = state.time + tankFireDelay();
+      }
+    }
+
+    if (tankFire === null) return;
+    const frameIndex = Math.floor((state.time - tankFire.startedAt) * tankFireAsset.fps);
+    const frame = tankFireAsset.frames[frameIndex];
+    if (frame === undefined || state.outcome !== 'playing' || !tankNodes.has(tankFire.tankId)) {
+      tankFlash.remove();
+      tankFire = null;
+      return;
+    }
+    if (tankFlash.getAttribute('href') === frame.url) return;
+
+    tankFlash.setAttribute('href', frame.url);
+    tankFlash.setAttribute('x', String(-frame.width / 2));
+    tankFlash.setAttribute('width', String(frame.width));
+    tankFlash.setAttribute('height', String(frame.height));
+  }
+
   function createDroneNode(): { g: SVGElement; props: SVGImageElement[] } {
     const g = document.createElementNS(SVG_NS, 'g');
 
@@ -492,16 +589,18 @@ export function createScene(
     if (state.drones !== shownDrones) {
       shownDrones = state.drones;
       drones.setAttribute('aria-label', `Drones left: ${state.drones}`);
-      dronesCount.textContent = String(state.drones);
-      droneIcon.setAttribute('opacity', state.drones === 0 ? '0.5' : '1');
+      droneIcons.forEach(({ image }, i) => {
+        image.setAttribute('display', i < state.drones ? 'inline' : 'none');
+      });
     }
 
-    if (state.correct !== shownHits) {
-      shownHits = state.correct;
-      tanksStatus.setAttribute('aria-label', `Tanks hit: ${state.correct} of ${config.waveSize}`);
-      // Mark the last tanks first, working back through the grid from the bottom row.
-      tankHitNodes.forEach((hit, i) => {
-        hit.setAttribute('display', i >= tankHitNodes.length - state.correct ? 'inline' : 'none');
+    const tanksRemaining = state.tanks.length + state.pending.length;
+    if (tanksRemaining !== shownTanksRemaining) {
+      shownTanksRemaining = tanksRemaining;
+      tanksStatus.setAttribute('aria-label', `Tanks left: ${tanksRemaining} of ${config.waveSize}`);
+      // Mark cleared slots from the bottom row, including tanks that breached the wall.
+      tankMarkers.forEach((marker, i) => {
+        marker.setAttribute('display', i >= tanksRemaining ? 'inline' : 'none');
       });
     }
 
@@ -541,6 +640,8 @@ export function createScene(
         tankNodes.delete(id);
       }
     }
+
+    syncTankFire(state);
 
     const { drone } = state;
     if (drone === null) {

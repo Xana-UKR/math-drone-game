@@ -98,6 +98,7 @@ function startRun(): void {
   if (scene !== undefined) scene.svg.remove();
   scene = createScene(
     config,
+    createRng(seed), // Decorative effects use their own stream of draws.
     (tankId) => {
       // Dropped rather than queued while a drone is in flight, or once the run is no longer
       // playing. DESIGN.md §4 generates the next problem on impact, so a tap taken now and drained

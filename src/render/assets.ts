@@ -21,6 +21,10 @@ import wallExplosion2 from '../assets/effects/explosion_wall/explosion2.png';
 import wallExplosion3 from '../assets/effects/explosion_wall/explosion3.png';
 import wallExplosion4 from '../assets/effects/explosion_wall/explosion4.png';
 import wallExplosion5 from '../assets/effects/explosion_wall/explosion5.png';
+import tankShot1 from '../assets/effects/tank_fire/shot1.png';
+import tankShot2 from '../assets/effects/tank_fire/shot2.png';
+import tankShot3 from '../assets/effects/tank_fire/shot3.png';
+import tankShot4 from '../assets/effects/tank_fire/shot4.png';
 
 /**
  * The asset manifest (DESIGN.md §13): each asset's URL, artboard size, and anchors, all in the
@@ -43,6 +47,7 @@ export const tankAsset = {
   height: 200,
   /** The gun tip sits on the artboard's right edge. */
   noseX: 300,
+  muzzleY: 97.65,
   numberPanel: { x: 51.48, y: 49.9, width: 160, height: 100 } satisfies Rect,
 } as const;
 
@@ -90,4 +95,15 @@ export const groundAsset = {
 export const explosionAssets = {
   tank: { frames: [tankExplosion1, tankExplosion2, tankExplosion3, tankExplosion4, tankExplosion5], fps: 10, size: 180 },
   wall: { frames: [wallExplosion1, wallExplosion2, wallExplosion3, wallExplosion4, wallExplosion5], fps: 10, size: 180 },
+} as const;
+
+export const tankFireAsset = {
+  frames: [
+    { url: tankShot1, width: 16, height: 52 },
+    { url: tankShot2, width: 32, height: 56 },
+    { url: tankShot3, width: 42, height: 76 },
+    { url: tankShot4, width: 16, height: 52 },
+  ],
+  fps: 12,
+  scale: 0.65,
 } as const;
